@@ -17,6 +17,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.546.0",
+    "modern-screenshot": "^4.7.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "topojson-client": "^3.1.0",

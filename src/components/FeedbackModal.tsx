@@ -202,6 +202,7 @@ export function FeedbackModal({
 
   return (
     <div
+      data-feedback-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/84 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
@@ -363,7 +364,7 @@ export function FeedbackModal({
                       ) : (
                         <Camera className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
-                      <span>現在の出題・グラフを画像化</span>
+                      <span>今の画面をそのまま添付</span>
                     </button>
 
                     <button

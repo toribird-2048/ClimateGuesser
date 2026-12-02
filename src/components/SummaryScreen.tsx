@@ -113,6 +113,7 @@ export function SummaryScreen({
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18,
+      crossOrigin: 'anonymous',
       attribution: '&copy; OpenStreetMap contributors',
     }).addTo(map);
 

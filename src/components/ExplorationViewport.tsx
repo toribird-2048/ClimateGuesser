@@ -54,12 +54,14 @@ export function ExplorationViewport({
 
     const satLayer = L.tileLayer(SATELLITE_TILE_URL, {
       maxZoom: 17,
+      crossOrigin: 'anonymous',
       attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
     });
 
     const osmLayer = L.tileLayer(OSM_NOLABELS_TILE_URL, {
       subdomains: 'abcd',
       maxZoom: 17,
+      crossOrigin: 'anonymous',
       attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
     });
 
