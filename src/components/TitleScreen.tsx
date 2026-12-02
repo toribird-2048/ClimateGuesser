@@ -11,9 +11,11 @@ import {
   Map as MapIcon,
   MessageSquarePlus,
   Satellite,
+  Sparkles,
   Timer,
   Users,
 } from 'lucide-react';
+import { CURRENT_APP_VERSION } from '../data/changelog.ts';
 import { KOPPEN_GROUPS } from '../data/koppen.ts';
 import type {
   BestRecords,
@@ -82,6 +84,7 @@ interface TitleScreenProps {
   ) => void;
   onOpenReference: () => void;
   onOpenFeedback?: () => void;
+  onOpenChangelog?: () => void;
   debugMode?: boolean;
   onToggleDebugMode?: () => void;
 }
@@ -95,6 +98,7 @@ export function TitleScreen({
   onStartMode,
   onOpenReference,
   onOpenFeedback,
+  onOpenChangelog,
   debugMode = false,
   onToggleDebugMode,
 }: TitleScreenProps) {
@@ -169,6 +173,16 @@ export function TitleScreen({
           >
             早見表ガイド
           </button>
+          {onOpenChangelog && (
+            <button
+              type="button"
+              onClick={onOpenChangelog}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+              <span>更新内容 (v{CURRENT_APP_VERSION})</span>
+            </button>
+          )}
         </nav>
 
         <button
@@ -557,6 +571,16 @@ export function TitleScreen({
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
               <span>14区分の早見表を見る</span>
             </button>
+            {onOpenChangelog && (
+              <button
+                type="button"
+                onClick={onOpenChangelog}
+                className="inline-flex items-center gap-1.5 text-emerald-300 hover:text-emerald-200 font-medium cursor-pointer whitespace-nowrap transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>更新内容 (v{CURRENT_APP_VERSION})</span>
+              </button>
+            )}
             {onOpenFeedback && (
               <button
                 type="button"

@@ -11,6 +11,7 @@ import {
   MessageSquarePlus,
   RotateCcw,
   Satellite,
+  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -80,6 +81,7 @@ import { KoppenSelectorDock } from './components/KoppenSelectorDock.tsx';
 import { RevealModal } from './components/RevealModal.tsx';
 import { SummaryScreen } from './components/SummaryScreen.tsx';
 import { TitleScreen } from './components/TitleScreen.tsx';
+import { UpdateNotificationModal } from './components/UpdateNotificationModal.tsx';
 import { loadKoppenZonesGeoJson } from './utils/koppenMapLayer.ts';
 
 const STANDARD_ROUNDS = 5;
@@ -184,6 +186,7 @@ export default function App() {
     open: boolean;
     initialCategory?: FeedbackCategory;
   }>({ open: false });
+  const [isChangelogOpen, setIsChangelogOpen] = useState<boolean>(false);
 
   const currentSnapshotInput: DiagnosticSnapshotInput = {
     phase,
@@ -1017,6 +1020,13 @@ export default function App() {
     />
   ) : null;
 
+  const updateModalNode = (
+    <UpdateNotificationModal
+      manualOpen={isChangelogOpen}
+      onCloseManual={() => setIsChangelogOpen(false)}
+    />
+  );
+
   if (phase === 'TITLE') {
     return (
       <>
@@ -1029,12 +1039,14 @@ export default function App() {
           onStartMode={handleStartMode}
           onOpenReference={() => setIsReferenceOpen(true)}
           onOpenFeedback={() => setFeedbackModalState({ open: true })}
+          onOpenChangelog={() => setIsChangelogOpen(true)}
           debugMode={debugMode}
           onToggleDebugMode={() => setDebugMode((d) => !d)}
         />
         {isReferenceOpen && (
           <KoppenReferenceModal onClose={() => setIsReferenceOpen(false)} />
         )}
+        {updateModalNode}
         {feedbackModalNode}
         {debugPanelNode}
       </>
@@ -1070,6 +1082,7 @@ export default function App() {
         {isReferenceOpen && (
           <KoppenReferenceModal onClose={() => setIsReferenceOpen(false)} />
         )}
+        {updateModalNode}
         {feedbackModalNode}
         {debugPanelNode}
       </>
@@ -1320,6 +1333,16 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={() => setIsChangelogOpen(true)}
+                className="text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer shrink-0"
+                aria-label="アップデート・更新内容"
+                title="アップデート・更新内容"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setFeedbackModalState({ open: true })}
                 className="text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
                 aria-label="フィードバックを送信"
@@ -1544,6 +1567,7 @@ export default function App() {
         />
       )}
 
+      {updateModalNode}
       {feedbackModalNode}
       {debugPanelNode}
     </div>

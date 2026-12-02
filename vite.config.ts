@@ -5,14 +5,34 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { handleFeedbackRequest } from './functions/api/feedback.ts';
 import { resolveSiteTarget, SITE_URL } from './site.config.ts';
+import {
+  CURRENT_APP_VERSION,
+  getVisibleReleaseNotes,
+  type AppVersionManifest,
+} from './src/data/changelog.ts';
+
+function buildVersionManifest(): AppVersionManifest {
+  const visibleReleases = getVisibleReleaseNotes();
+  const latestRelease = visibleReleases[0] ?? null;
+
+  return {
+    version: latestRelease?.version ?? CURRENT_APP_VERSION,
+    latestRelease,
+    releases: visibleReleases,
+  };
+}
 
 export default defineConfig(({ command }) => {
   const isBuild = command === 'build';
   const target = resolveSiteTarget(process.env.SITE_URL || SITE_URL);
+  const versionManifest = buildVersionManifest();
 
   return {
     // Serve at root "/" in local dev preview; build for the configured path in production
     base: isBuild ? target.basePath : '/',
+    define: {
+      __APP_VERSION_MANIFEST__: JSON.stringify(versionManifest),
+    },
     build: {
       outDir: target.outDir,
       emptyOutDir: true,
@@ -20,12 +40,22 @@ export default defineConfig(({ command }) => {
     plugins: [
       react(),
       tailwindcss(),
-      // Local/Preview middleware for /api/feedback (mirrors Cloudflare Pages Function /functions/api/feedback.ts)
+      // Local/Preview middleware for /api/feedback and /version.json
       {
-        name: 'feedback-api-middleware',
+        name: 'feedback-and-version-middleware',
         configureServer(server) {
           server.middlewares.use((req, res, next) => {
             const urlPath = req.url?.split('?')[0] ?? '';
+
+            if (urlPath === '/version.json' || urlPath.endsWith('/version.json')) {
+              const liveManifest = buildVersionManifest();
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+              res.end(JSON.stringify(liveManifest, null, 2));
+              return;
+            }
+
             if (urlPath !== '/api/feedback' && !urlPath.endsWith('/api/feedback')) {
               next();
               return;
@@ -109,7 +139,7 @@ export default defineConfig(({ command }) => {
           ];
         },
       },
-      // Clean top-level dist/ before build, copy unbundled assets if any, and emit root redirect when hosted under a subpath
+      // Clean top-level dist/ before build, emit version.json manifest, and emit root redirect when hosted under a subpath
       {
         name: 'subpath-static-bundle',
         apply: 'build',
@@ -131,9 +161,17 @@ export default defineConfig(({ command }) => {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
           }
 
-          // When deploying under a subpath (e.g., /climateGuessr/), emit a root redirect so "/" forwards cleanly
+          // Emit version.json manifest so running clients can poll for new user-facing update announcements
+          const versionJsonStr = JSON.stringify(versionManifest, null, 2);
+          if (fs.existsSync(outAbs)) {
+            fs.writeFileSync(path.join(outAbs, 'version.json'), versionJsonStr, 'utf8');
+          }
+
+          // When deploying under a subpath (e.g., /climateGuessr/), emit a root redirect and root version.json
           if (target.subpathDir) {
             fs.mkdirSync(distRoot, { recursive: true });
+            fs.writeFileSync(path.join(distRoot, 'version.json'), versionJsonStr, 'utf8');
+
             const nojekyllSrc = path.resolve(process.cwd(), 'public/.nojekyll');
             const nojekyllDst = path.resolve(distRoot, '.nojekyll');
             if (fs.existsSync(nojekyllSrc) && !fs.existsSync(nojekyllDst)) {
