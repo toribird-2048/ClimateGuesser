@@ -12,6 +12,22 @@
  */
 export const SITE_URL = 'https://app.toribird.xyz/climateGuessr';
 
+/**
+ * フィードバック・エラー自動報告の送信先設定
+ *
+ * プレイヤーの画面には「フィードバックを送信」とだけ表示され、GitHub Issues 等の裏側の仕組みは表示されません。
+ *
+ * 1. Cloudflare Pages Functions (/functions/api/feedback.ts) を使う場合:
+ *    Cloudflare Pages の環境変数に `GITHUB_TOKEN` (Issues書き込み権限付きのPersonal Access Token) と
+ *    `GITHUB_REPO` (例: "username/climate-guessr") を設定すると、バックグラウンドで自動的に GitHub Issue が起票されます。
+ *    下の `DEFAULT_GITHUB_REPO` にリポジトリ名 (例: "owner/repo") を書いておくことも可能です。
+ *
+ * 2. Discord / Google Apps Script / 独自Webhook にも並行転送したい場合:
+ *    Cloudflare Pages 環境変数 `FEEDBACK_WEBHOOK_URL` または下の `FEEDBACK_WEBHOOK_URL` にURLを設定してください。
+ */
+export const DEFAULT_GITHUB_REPO = '';
+export const FEEDBACK_WEBHOOK_URL = '';
+
 export interface ResolvedSiteTarget {
   origin: string;
   basePath: string;

@@ -6,6 +6,7 @@ import {
   Clock,
   Layers,
   MapPin,
+  MessageSquarePlus,
   MinusCircle,
   XCircle,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ interface RevealModalProps {
   isPrefetchingNext: boolean;
   onContinue: () => void;
   onEndEndless?: () => void;
+  onOpenFeedback?: () => void;
   versusNames?: [string, string];
   versusScores?: [number, number];
   nextPlayerName?: string;
@@ -46,6 +48,7 @@ export function RevealModal({
   isPrefetchingNext,
   onContinue,
   onEndEndless,
+  onOpenFeedback,
   versusNames,
   versusScores,
   nextPlayerName,
@@ -616,10 +619,22 @@ export function RevealModal({
 
         {/* Pinned Bottom Action Bar (always visible without scrolling on all screen sizes) */}
         <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-white/10 bg-[#0B1224]/95 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="hidden sm:block text-xs text-slate-400">
-            {!isFinalStep && isPrefetchingNext
-              ? '次の地点をバックグラウンドで準備中...'
-              : `Round ${result.roundNumber} · ${FORMAT_LABELS[questionFormat]}`}
+          <div className="flex items-center justify-between sm:justify-start gap-3">
+            <div className="hidden sm:block text-xs text-slate-400">
+              {!isFinalStep && isPrefetchingNext
+                ? '次の地点をバックグラウンドで準備中...'
+                : `Round ${result.roundNumber} · ${FORMAT_LABELS[questionFormat]}`}
+            </div>
+            {onOpenFeedback && (
+              <button
+                type="button"
+                onClick={onOpenFeedback}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-slate-300 hover:text-white text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                <span>フィードバックを送信</span>
+              </button>
+            )}
           </div>
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
             {mode === 'endless' && onEndEndless && (

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
+import { handleFeedbackRequest } from './functions/api/feedback.ts';
 import { resolveSiteTarget, SITE_URL } from './site.config.ts';
 
 export default defineConfig(({ command }) => {
@@ -19,6 +20,66 @@ export default defineConfig(({ command }) => {
     plugins: [
       react(),
       tailwindcss(),
+      // Local/Preview middleware for /api/feedback (mirrors Cloudflare Pages Function /functions/api/feedback.ts)
+      {
+        name: 'feedback-api-middleware',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const urlPath = req.url?.split('?')[0] ?? '';
+            if (urlPath !== '/api/feedback' && !urlPath.endsWith('/api/feedback')) {
+              next();
+              return;
+            }
+
+            if (req.method === 'OPTIONS') {
+              res.statusCode = 204;
+              res.end();
+              return;
+            }
+
+            if (req.method !== 'POST') {
+              res.statusCode = 405;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ ok: false, error: 'Method Not Allowed' }));
+              return;
+            }
+
+            let rawBody = '';
+            req.on('data', (chunk) => {
+              rawBody += chunk;
+            });
+            req.on('end', () => {
+              const webReq = new Request(`http://localhost:3000${urlPath}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: rawBody,
+              });
+
+              void handleFeedbackRequest(webReq, {
+                GITHUB_TOKEN: process.env.GITHUB_TOKEN,
+                GITHUB_REPO: process.env.GITHUB_REPO,
+                FEEDBACK_WEBHOOK_URL: process.env.FEEDBACK_WEBHOOK_URL,
+                IS_LOCAL_DEV: 'true',
+              })
+                .then(async (webRes) => {
+                  res.statusCode = webRes.status;
+                  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                  res.end(await webRes.text());
+                })
+                .catch((err) => {
+                  res.statusCode = 500;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(
+                    JSON.stringify({
+                      ok: false,
+                      error: err instanceof Error ? err.message : 'Internal Server Error',
+                    })
+                  );
+                });
+            });
+          });
+        },
+      },
       // Prevent Vite 8 client WebSocket connection attempts in preview iframes where HMR/WS is disabled
       {
         name: 'disable-vite-client-ws',

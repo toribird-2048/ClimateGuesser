@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { BookOpen, Home, RotateCcw, Trophy } from 'lucide-react';
+import { BookOpen, Home, MessageSquarePlus, RotateCcw, Trophy } from 'lucide-react';
 import { getGroupForCode, KOPPEN_CLASSES } from '../data/koppen.ts';
 import type {
   BestRecords,
@@ -35,6 +35,7 @@ interface SummaryScreenProps {
   onPlayAgain: () => void;
   onGoHome: () => void;
   onOpenReference: () => void;
+  onOpenFeedback?: () => void;
 }
 
 function formatTimeLimitLabel(sec: TimeLimitOption): string {
@@ -58,6 +59,7 @@ export function SummaryScreen({
   onPlayAgain,
   onGoHome,
   onOpenReference,
+  onOpenFeedback,
 }: SummaryScreenProps) {
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [chartTab, setChartTab] = useState<'climograph' | 'hythergraph'>(() =>
@@ -188,6 +190,16 @@ export function SummaryScreen({
             <Home className="w-4 h-4" aria-hidden="true" />
             <span>モード選択</span>
           </button>
+          {onOpenFeedback && (
+            <button
+              type="button"
+              onClick={onOpenFeedback}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <MessageSquarePlus className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+              <span>フィードバックを送信</span>
+            </button>
+          )}
         </nav>
 
         <button

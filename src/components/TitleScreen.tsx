@@ -9,6 +9,7 @@ import {
   Globe2,
   Layers,
   Map as MapIcon,
+  MessageSquarePlus,
   Satellite,
   Timer,
   Users,
@@ -80,6 +81,7 @@ interface TitleScreenProps {
     }
   ) => void;
   onOpenReference: () => void;
+  onOpenFeedback?: () => void;
   debugMode?: boolean;
   onToggleDebugMode?: () => void;
 }
@@ -92,6 +94,7 @@ export function TitleScreen({
   onPreferencesChange,
   onStartMode,
   onOpenReference,
+  onOpenFeedback,
   debugMode = false,
   onToggleDebugMode,
 }: TitleScreenProps) {
@@ -554,6 +557,16 @@ export function TitleScreen({
               <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
               <span>14区分の早見表を見る</span>
             </button>
+            {onOpenFeedback && (
+              <button
+                type="button"
+                onClick={onOpenFeedback}
+                className="inline-flex items-center gap-1.5 text-sky-300 hover:text-sky-200 font-medium cursor-pointer whitespace-nowrap transition-colors"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>フィードバックを送信</span>
+              </button>
+            )}
             {onToggleDebugMode && (
               <button
                 type="button"

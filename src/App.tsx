@@ -8,6 +8,7 @@ import {
   Home,
   Loader2,
   Map as MapIcon,
+  MessageSquarePlus,
   RotateCcw,
   Satellite,
   Volume2,
@@ -39,7 +40,14 @@ import {
   attachGlobalErrorListeners,
   loadDebugModePreference,
   saveDebugModePreference,
+  subscribeFatalErrors,
+  type DiagnosticSnapshotInput,
+  type FeedbackCategory,
 } from './utils/debugLogger.ts';
+import {
+  flushQueuedFeedbackReports,
+  reportFatalErrorAutomatically,
+} from './services/feedbackReporter.ts';
 import {
   playClickSound,
   playExactMatchSound,
@@ -64,6 +72,7 @@ import {
 import { BlankMapViewport } from './components/BlankMapViewport.tsx';
 import { DebugPanel } from './components/DebugPanel.tsx';
 import { ExplorationViewport } from './components/ExplorationViewport.tsx';
+import { FeedbackModal } from './components/FeedbackModal.tsx';
 import { HintDrawer, STANDARD_HINT_PENALTIES } from './components/HintDrawer.tsx';
 import { HythergraphViewport } from './components/HythergraphViewport.tsx';
 import { KoppenReferenceModal } from './components/KoppenReferenceModal.tsx';
@@ -171,6 +180,27 @@ export default function App() {
   const [recentHistoryCount, setRecentHistoryCount] = useState<number>(
     () => recentHistoryRef.current.length
   );
+  const [feedbackModalState, setFeedbackModalState] = useState<{
+    open: boolean;
+    initialCategory?: FeedbackCategory;
+  }>({ open: false });
+
+  const currentSnapshotInput: DiagnosticSnapshotInput = {
+    phase,
+    mode,
+    questionFormat,
+    currentRoundNumber,
+    currentLocation,
+    activeReveal,
+    selectedGuess,
+    loadingError,
+    usedCodes: usedCodesRef.current,
+    usedCoordKeys: Array.from(usedCoordKeysRef.current),
+    bufferedLocations: bufferSnapshot,
+    recentHistoryCount,
+  };
+  const latestSnapshotRef = useRef<DiagnosticSnapshotInput>(currentSnapshotInput);
+  latestSnapshotRef.current = currentSnapshotInput;
 
   const syncBufferSnapshot = useCallback(() => {
     setBufferSnapshot([...prefetchBufferRef.current]);
@@ -180,6 +210,11 @@ export default function App() {
   useEffect(() => {
     attachGlobalErrorListeners();
     void loadKoppenZonesGeoJson().catch(() => null);
+    void flushQueuedFeedbackReports();
+    const unsubFatal = subscribeFatalErrors((entry) => {
+      void reportFatalErrorAutomatically(entry.message, latestSnapshotRef.current);
+    });
+    return unsubFatal;
   }, []);
 
   useEffect(() => {
@@ -406,9 +441,20 @@ export default function App() {
           err instanceof Error
             ? err.message
             : '地点データの取得中にエラーが発生しました。';
-        addDebugLog('error', 'discovery', `ラウンド #${roundNum} 読み込み失敗: ${msg}`);
+        addDebugLog(
+          'error',
+          'discovery',
+          `ラウンド #${roundNum} 読み込み失敗: ${msg}`,
+          { detail: err instanceof Error ? err.stack : undefined }
+        );
         setLoadingError(msg);
         setPhase('LOADING');
+        void reportFatalErrorAutomatically(msg, {
+          ...latestSnapshotRef.current,
+          phase: 'LOADING',
+          currentRoundNumber: roundNum,
+          loadingError: msg,
+        });
       }
     },
     [ensurePrefetchBuffer, popNextBufferedLocation, syncBufferSnapshot, versusTotalRounds]
@@ -963,6 +1009,14 @@ export default function App() {
     />
   ) : null;
 
+  const feedbackModalNode = feedbackModalState.open ? (
+    <FeedbackModal
+      snapshot={currentSnapshotInput}
+      initialCategory={feedbackModalState.initialCategory}
+      onClose={() => setFeedbackModalState({ open: false })}
+    />
+  ) : null;
+
   if (phase === 'TITLE') {
     return (
       <>
@@ -974,12 +1028,14 @@ export default function App() {
           onPreferencesChange={handlePreferencesChange}
           onStartMode={handleStartMode}
           onOpenReference={() => setIsReferenceOpen(true)}
+          onOpenFeedback={() => setFeedbackModalState({ open: true })}
           debugMode={debugMode}
           onToggleDebugMode={() => setDebugMode((d) => !d)}
         />
         {isReferenceOpen && (
           <KoppenReferenceModal onClose={() => setIsReferenceOpen(false)} />
         )}
+        {feedbackModalNode}
         {debugPanelNode}
       </>
     );
@@ -1009,10 +1065,12 @@ export default function App() {
           }
           onGoHome={() => setPhase('TITLE')}
           onOpenReference={() => setIsReferenceOpen(true)}
+          onOpenFeedback={() => setFeedbackModalState({ open: true })}
         />
         {isReferenceOpen && (
           <KoppenReferenceModal onClose={() => setIsReferenceOpen(false)} />
         )}
+        {feedbackModalNode}
         {debugPanelNode}
       </>
     );
@@ -1063,6 +1121,9 @@ export default function App() {
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                   {loadingError}
                 </p>
+                <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/25 px-3 py-2 text-[11px] text-emerald-200">
+                  エラーの詳細データは自動的に送信されました。状況の補足がある場合は下のボタンからフィードバックを送信できます。
+                </div>
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                   <button
                     type="button"
@@ -1079,6 +1140,16 @@ export default function App() {
                     className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer whitespace-nowrap"
                   >
                     別の地点を再探索
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFeedbackModalState({ open: true, initialCategory: 'error' })
+                    }
+                    className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <MessageSquarePlus className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                    <span>フィードバックを送信</span>
                   </button>
                   {!debugMode && (
                     <button
@@ -1245,6 +1316,16 @@ export default function App() {
                 ) : (
                   <Volume2 className="w-4 h-4" aria-hidden="true" />
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFeedbackModalState({ open: true })}
+                className="text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
+                aria-label="フィードバックを送信"
+                title="フィードバックを送信"
+              >
+                <MessageSquarePlus className="w-4 h-4" aria-hidden="true" />
               </button>
 
               <button
@@ -1454,12 +1535,16 @@ export default function App() {
           isPrefetchingNext={isPrefetchingNext}
           onContinue={handleContinueAfterReveal}
           onEndEndless={mode === 'endless' ? handleEndEndlessNow : undefined}
+          onOpenFeedback={() =>
+            setFeedbackModalState({ open: true, initialCategory: 'climate-mismatch' })
+          }
           versusNames={mode === 'versus' ? versusConfig.playerNames : undefined}
           versusScores={mode === 'versus' ? versusScores : undefined}
           nextPlayerName={mode === 'versus' ? nextPlayerName : undefined}
         />
       )}
 
+      {feedbackModalNode}
       {debugPanelNode}
     </div>
   );
